@@ -73,3 +73,57 @@ func (r *Repository) GetByLogin(ctx context.Context, login string) (models.User,
 
 	return user, err
 }
+
+func (r *Repository) CreateOrder(ctx context.Context, userID string, status string) (string, error) {
+	query, args, err := r.builder.
+		Insert("orders").
+		Columns("user_id", "status").
+		Values(userID, status).
+		Suffix("RETURNING id").
+		ToSql()
+
+	if err != nil {
+		return "", fmt.Errorf("build query: %w", err)
+	}
+
+	var id string
+
+	err = r.pool.QueryRow(ctx, query, args...).Scan(&id)
+	if err != nil {
+		return "", fmt.Errorf("exec query: %w", err)
+	}
+
+	return id, nil
+}
+
+func (r *Repository) GetOrdersByUser(ctx context.Context, userID string) ([]models.Order, error) {
+	query, args, err := r.builder.
+		Select("id", "user_id", "status", "created_at").
+		From("orders").
+		Where(squirrel.Eq{"user_id": userID}).
+		ToSql()
+
+	if err != nil {
+		return nil, fmt.Errorf("build query: %w", err)
+	}
+
+	rows, err := r.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query: %w", err)
+	}
+	defer rows.Close()
+
+	var orders []models.Order
+
+	for rows.Next() {
+		var o models.Order
+
+		if err := rows.Scan(&o.ID, &o.UserID, &o.Status, &o.CreatedAt); err != nil {
+			return nil, err
+		}
+
+		orders = append(orders, o)
+	}
+
+	return orders, nil
+}

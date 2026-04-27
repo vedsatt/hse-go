@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"hse-project/internal/models"
 	"net/http"
 	"time"
 )
@@ -11,6 +12,12 @@ type Service interface {
 	DatabaseTest(ctx context.Context, cmd string) (string, error)
 	Register(ctx context.Context, login, password string) (string, error)
 	Login(ctx context.Context, login, password string) (string, error)
+	CreateOrder(ctx context.Context) (string, error)
+	GetOrders(ctx context.Context) ([]models.Order, error)
+}
+type TokenManager interface {
+	New(userID string) (string, error)
+	Parse(tokenStr string) (string, error)
 }
 
 type Server struct {
@@ -18,9 +25,10 @@ type Server struct {
 	service Service
 	addr    string
 	httpSrv *http.Server
+	tm      TokenManager
 }
 
-func NewServer(s Service, port string) *Server {
+func NewServer(s Service, port string, tm TokenManager) *Server {
 	addr := ":" + port
 	mux := http.NewServeMux()
 
@@ -34,6 +42,7 @@ func NewServer(s Service, port string) *Server {
 		service: s,
 		addr:    addr,
 		httpSrv: httpSrv,
+		tm:      tm,
 	}
 
 	server.initializeHandlers()
@@ -46,11 +55,17 @@ func (s *Server) initializeHandlers() {
 	dbTest := http.HandlerFunc(s.DatabaseTestHandler)
 	register := http.HandlerFunc(s.RegisterHandler)
 	login := http.HandlerFunc(s.LoginHandler)
+	createOrder := http.HandlerFunc(s.CreateOrder)
+	getOrders := http.HandlerFunc(s.GetOrders)
+
+	auth := AuthMiddleware(s.tm)
 
 	s.mux.Handle("GET /api/v1/hello", logsMiddleware(hello))
 	s.mux.Handle("POST /api/v1/dbtest", logsMiddleware(dbTest))
 	s.mux.Handle("POST /api/v1/register", logsMiddleware(register))
 	s.mux.Handle("POST /api/v1/login", logsMiddleware(login))
+	s.mux.Handle("POST /api/v1/orders", logsMiddleware(auth(createOrder)))
+	s.mux.Handle("GET /api/v1/orders", logsMiddleware(auth(getOrders)))
 }
 
 func (s *Server) Start() error {

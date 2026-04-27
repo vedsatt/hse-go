@@ -17,10 +17,10 @@ type Manager struct {
 	ttl    time.Duration
 }
 
-func NewManager(secret string, ttl time.Duration) *Manager {
+func NewManager(cfg TokenCfg) *Manager {
 	return &Manager{
-		secret: []byte(secret),
-		ttl:    ttl,
+		secret: cfg.Secret,
+		ttl:    cfg.AccessTTL,
 	}
 }
 

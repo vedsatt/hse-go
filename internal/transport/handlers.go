@@ -73,3 +73,31 @@ func (s *Server) LoginHandler(w http.ResponseWriter, r *http.Request) {
 		"token": token,
 	})
 }
+
+func (s *Server) CreateOrder(w http.ResponseWriter, r *http.Request) {
+	id, err := s.service.CreateOrder(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+
+	json.NewEncoder(w).Encode(map[string]string{
+		"id": id,
+	})
+}
+
+func (s *Server) GetOrders(w http.ResponseWriter, r *http.Request) {
+	orders, err := s.service.GetOrders(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+	json.NewEncoder(w).Encode(orders)
+}

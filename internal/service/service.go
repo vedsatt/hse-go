@@ -3,24 +3,32 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"hse-project/internal/models"
-	"hse-project/pkg/token"
 )
 
 type Repository interface {
 	DatabaseTest(ctx context.Context, cmd string) (string, error)
 	CreateUser(ctx context.Context, user models.User) (string, error)
 	GetByLogin(ctx context.Context, login string) (models.User, error)
+	CreateOrder(ctx context.Context, userID string, status string) (string, error)
+	GetOrdersByUser(ctx context.Context, userID string) ([]models.Order, error)
+}
+
+type TokenManager interface {
+	New(userID string) (string, error)
+	Parse(tokenStr string) (string, error)
 }
 
 type Service struct {
-	repo  Repository
-	token token.Manager
+	repo Repository
+	tm   TokenManager
 }
 
-func NewService(repo Repository) *Service {
+func NewService(repo Repository, tm TokenManager) *Service {
 	return &Service{
 		repo: repo,
+		tm:   tm,
 	}
 }
 
@@ -58,5 +66,25 @@ func (s *Service) Login(ctx context.Context, login, password string) (string, er
 		return "", errors.New("invalid credentials")
 	}
 
-	return s.token.New(user.ID)
+	return s.tm.New(user.ID)
+}
+
+func (s *Service) CreateOrder(ctx context.Context) (string, error) {
+	userID := ctx.Value("user_id").(string)
+
+	if userID == "" {
+		return "", fmt.Errorf("empty user id")
+	}
+
+	return s.repo.CreateOrder(ctx, userID, "created")
+}
+
+func (s *Service) GetOrders(ctx context.Context) ([]models.Order, error) {
+	userID := ctx.Value("user_id").(string)
+
+	if userID == "" {
+		return nil, fmt.Errorf("empty user id")
+	}
+
+	return s.repo.GetOrdersByUser(ctx, userID)
 }

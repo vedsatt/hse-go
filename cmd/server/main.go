@@ -6,6 +6,7 @@ import (
 	"hse-project/internal/service"
 	server "hse-project/internal/transport"
 	"hse-project/pkg/pool"
+	"hse-project/pkg/token"
 	"log"
 	"os"
 	"os/signal"
@@ -27,11 +28,13 @@ func main() {
 		log.Fatalf("failed to create pool: %v", err)
 	}
 
+	tokenManager := token.NewManager(cfg.TokenCfg)
+
 	repository := repository.NewRepository(pool)
 
-	service := service.NewService(repository)
+	service := service.NewService(repository, tokenManager)
 
-	server := server.NewServer(service, cfg.ServerPort)
+	server := server.NewServer(service, cfg.ServerPort, tokenManager)
 
 	log.Printf("Starting HTTP server on port: %v", cfg.ServerPort)
 	go func() {
